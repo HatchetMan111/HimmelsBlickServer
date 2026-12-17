@@ -127,10 +127,17 @@ export default function CropEditor({ config, onSave, showToast }) {
     if (Number.isNaN(v)) return;
     setCrop((c) => {
       let { x, y, w, h } = c;
-      if (key === 'x') x = clamp(v / 100, 0, 1 - w);
-      else if (key === 'y') y = clamp(v / 100, 0, 1 - h);
-      else if (key === 'w') w = clamp(v / 100, MIN_SIZE, 1 - x);
-      else if (key === 'h') h = clamp(v / 100, MIN_SIZE, 1 - y);
+      if (key === 'x') {
+        x = clamp(v / 100, 0, 1 - MIN_SIZE);
+        w = Math.min(w, 1 - x);
+      } else if (key === 'y') {
+        y = clamp(v / 100, 0, 1 - MIN_SIZE);
+        h = Math.min(h, 1 - y);
+      } else if (key === 'w') {
+        w = clamp(v / 100, MIN_SIZE, 1 - x);
+      } else if (key === 'h') {
+        h = clamp(v / 100, MIN_SIZE, 1 - y);
+      }
       return { x: round4(x), y: round4(y), w: round4(w), h: round4(h) };
     });
   };

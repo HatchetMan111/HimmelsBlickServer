@@ -560,6 +560,7 @@ printf 'domain home.arpa\nsearch home.arpa\nnameserver %s\nnameserver 1.1.1.1\nn
 
 echo ">>> Zeitzone Europe/Berlin setzen …"
 timedatectl set-timezone Europe/Berlin >/dev/null 2>&1 || true
+echo "Europe/Berlin" > /etc/timezone
 
 echo ">>> App-Code laden (${TARBALL_URL}) …"
 curl -fsSL --retry 3 --connect-timeout 15 "${TARBALL_URL}" -o /tmp/himmelsblick-src.tar.gz
@@ -731,9 +732,9 @@ print_summary() {
   echo -e "  ${CY}So geht's los:${NC}"
   echo "  1. http://${ip}:${PORT} öffnen"
   echo "  2. Einstellungen → Kameraquelle eintragen, z. B.:"
-  echo "       Snapshot (thingino): http://<kamera-ip>/image.jpg   (Benutzer thingino, Passwort thingino)"
-  echo "       RTSP (thingino):     rtsp://thingino:thingino@<kamera-ip>:554/ch0"
-  echo "       go2rtc:              http://<go2rtc>:1984/api/frame.jpeg?src=<stream>"
+  echo "       RTSP (thingino):      rtsp://thingino:thingino@<kamera-ip>:554/ch0"
+  echo "       Snapshot (generisch): http://<kamera-ip>/snapshot.jpg  (falls JPEG-URL verfügbar)"
+  echo "       go2rtc:               http://<go2rtc>:1984/api/frame.jpeg?src=<stream>"
   echo "  3. Reiter „Bildausschnitt“: drehen/spiegeln, Ausschnitt auf den Himmel ziehen,"
   echo "     Keogramm-Spalte setzen, speichern („Verbindung testen“ zeigt das Kamerabild)."
   echo "  4. Nachts nimmt HimmelsBlick automatisch auf; morgens entstehen Keogramm,"

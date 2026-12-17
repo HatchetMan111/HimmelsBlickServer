@@ -140,12 +140,12 @@ export default function Settings({ config, onSave, showToast }) {
           <>
             <Field
               label="Snapshot-URL"
-              hint="thingino liefert http://<Kamera-IP>/image.jpg (Benutzer thingino, Passwort thingino). go2rtc: http://<host>:1984/api/frame.jpeg?src=<stream>."
+              hint="JPEG-URL der Kamera (z. B. http://<kamera-ip>/snapshot.jpg) oder go2rtc: http://<host>:1984/api/frame.jpeg?src=<stream>. Aktuelle thingino-Firmware schützt /x/ch0.jpg mit API-Token/Session – dort ist RTSP der einfachere Weg."
             >
               <input
                 type="text"
                 value={cam.snapshot_url}
-                placeholder="http://192.168.178.34/image.jpg"
+                placeholder="http://<kamera-ip>/snapshot.jpg"
                 onChange={(e) => set('camera', 'snapshot_url', e.target.value)}
               />
             </Field>

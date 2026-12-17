@@ -56,10 +56,10 @@ alle Folgekommandos stehen am Ende der Installation.
 
 ### Erste Schritte in der Web-UI
 
-1. **Einstellungen → Kameraquelle**: z. B. `HTTP-Snapshot` mit
-   `http://<kamera-ip>/image.jpg` (thingino: Benutzer `thingino`, Passwort `thingino`)
-   oder `RTSP-Stream` mit `rtsp://thingino:thingino@<kamera-ip>:554/ch0`.
-   „Verbindung testen“ zeigt ein Testbild.
+1. **Einstellungen → Kameraquelle**: z. B. `RTSP-Stream` mit
+   `rtsp://thingino:thingino@<kamera-ip>:554/ch0` (thingino-Hauptstream) oder
+   `HTTP-Snapshot` mit einer JPEG-URL (z. B. go2rtc
+   `http://<go2rtc>:1984/api/frame.jpeg?src=<stream>`). „Verbindung testen“ zeigt ein Testbild.
 2. **Bildausschnitt**: drehen/spiegeln, Ausschnitt auf den Himmel ziehen (Wald als
    Silhouette darf im Bild bleiben oder weggeschnitten werden), Keogramm-Spalte setzen,
    „Finale Vorschau“, speichern.
@@ -72,8 +72,8 @@ alle Folgekommandos stehen am Ende der Installation.
 
 | Quelle | Beispiel | Hinweis |
 |---|---|---|
-| thingino Snapshot | `http://192.168.178.34/image.jpg` | Benutzer `thingino`, Passwort `thingino`; leichtgewichtigster Weg (kein RTSP nötig) |
-| thingino RTSP | `rtsp://thingino:thingino@192.168.178.34:554/ch0` | 1080p-Hauptstream, `-rtsp_transport tcp`; nutzt ffmpeg |
+| thingino RTSP | `rtsp://thingino:thingino@192.168.178.34:554/ch0` | 1080p-Hauptstream, `-rtsp_transport tcp`; **empfohlen**, funktioniert auch mit aktueller thingino-Firmware (getestet) |
+| thingino Snapshot | `http://192.168.178.34/x/ch0.jpg?token=…` | aktuelle Firmware schützt `/x/ch0.jpg` mit API-Token/Session; ältere Doku nennt `/image.jpg` → meist ist RTSP einfacher |
 | go2rtc | `http://<go2rtc>:1984/api/frame.jpeg?src=<stream>` | für beliebige RTSP/ONVIF-Kameras (auch als HA-Add-on) |
 | generischer Snapshot | `http://<kamera-ip>/snapshot.jpg` | Basic Auth über Benutzer/Passwort-Felder oder in der URL |
 
@@ -152,6 +152,17 @@ bash harness/run.sh          # Mock-Proxmox-Harness (166 Checks, kein PVE nötig
 
 Das vorgebaute Frontend liegt im Repo unter `app/static/`; der Installer übernimmt es
 direkt. Fehlt es, baut er mit Node.js nach.
+
+## Teststatus
+
+- Backend: `pytest` 50/50 grün; `shellcheck -S warning` sauber
+- Mock-Proxmox-Harness: 166/166 (Install, Optionen, Storage-Wahl, Update, Status, Uninstall, Fehlerketten)
+- **Real auf Proxmox VE 9.1.1 getestet**: Default-Einzeiler ohne Optionen → unprivilegierter
+  Debian-12-LXC; Storage-Wahl wählte automatisch `local`, weil der Thin-Pool zu voll war
+  (kein Overcommit); Service aktiv, Health OK; **Reboot-Test** (Config + Bilder bleiben);
+  `--update` und `--status`; kompletter Web-UI-Durchlauf im Browser mit thingino-RTSP-Kamera
+  (Verbindungstest, Bildausschnitt/Keogramm-Spalte, 3 Aufnahmen, Auswertung Keogramm +
+  Startrails + Timelapse, Galerie/Download) ohne JS-Fehler.
 
 ## Stolpersteine & Hinweise
 
