@@ -47,9 +47,10 @@ bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBl
 ```
 
 Das Script legt einen unprivilegierten LXC-Container an (Default: nächste freie ID ab
-200, Debian 12, 2 vCPU / 2048 MB RAM / 16 GB Disk auf dem ersten Thin-Pool), installiert
-Python, ffmpeg und die App, richtet den systemd-Service `himmelsblick` ein und prüft
-`/health` im Container und vom Host.
+200, Debian 12, 2 vCPU / 2048 MB RAM / 16 GB Disk auf dem ersten Storage mit genug
+freiem Platz), installiert Python, ffmpeg und die App, richtet den systemd-Service
+`himmelsblick` ein und prüft `/health` im Container und vom Host. Die Installation dauert
+im Container einige Minuten (apt-Pakete + Python-Umgebung).
 
 Danach ist die Web-UI erreichbar unter **`http://<CT-IP>:8784`**. URL, Root-Passwort und
 alle Folgekommandos stehen am Ende der Installation.
@@ -163,6 +164,9 @@ direkt. Fehlt es, baut er mit Node.js nach.
   `--update` und `--status`; kompletter Web-UI-Durchlauf im Browser mit thingino-RTSP-Kamera
   (Verbindungstest, Bildausschnitt/Keogramm-Spalte, 3 Aufnahmen, Auswertung Keogramm +
   Startrails + Timelapse, Galerie/Download) ohne JS-Fehler.
+- **Optionen & Uninstall real**: zweiter CT mit `--id 209 --rootfs 8 --port 8785 --storage local`
+  installiert, per `--status` geprüft und mit `--uninstall --yes` rückstandslos gelöscht;
+  `--update` auf dem ersten CT aktualisierte Code/Frontend und erhielt Config + Bilder.
 
 ## Stolpersteine & Hinweise
 
