@@ -547,10 +547,6 @@ die() { err "$*"; exit 1; }
 : "${HOST_DNS:?HOST_DNS fehlt (env)}"
 NODE_MAJOR="${NODE_MAJOR:-22}"
 
-echo ">>> Pakete installieren (Python 3, ffmpeg, curl) …"
-apt-get update -qq
-apt-get install -y -qq ca-certificates curl tar python3 python3-venv python3-pip ffmpeg >/dev/null
-
 echo ">>> DNS fest eintragen (DHCP-DNS ist im LAN unzuverlässig) …"
 mkdir -p /etc/dhcp/dhclient-enter-hooks.d
 printf '# HimmelsBlick: resolv.conf nicht von DHCP überschreiben lassen\nmake_resolv_conf() { :; }\n' \
@@ -561,6 +557,10 @@ printf 'domain home.arpa\nsearch home.arpa\nnameserver %s\nnameserver 1.1.1.1\nn
 echo ">>> Zeitzone Europe/Berlin setzen …"
 timedatectl set-timezone Europe/Berlin >/dev/null 2>&1 || true
 echo "Europe/Berlin" > /etc/timezone
+
+echo ">>> Pakete installieren (Python 3, ffmpeg, curl) …"
+apt-get update -qq
+apt-get install -y -qq ca-certificates curl tar python3 python3-venv python3-pip ffmpeg >/dev/null
 
 echo ">>> App-Code laden (${TARBALL_URL}) …"
 curl -fsSL --retry 3 --connect-timeout 15 "${TARBALL_URL}" -o /tmp/himmelsblick-src.tar.gz
