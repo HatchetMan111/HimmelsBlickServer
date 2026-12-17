@@ -65,6 +65,11 @@ export default function Settings({ config, onSave, showToast }) {
   };
 
   const cam = form.camera;
+  const intervalNum = Number(form.schedule.interval_seconds);
+  const interval = Number.isFinite(intervalNum) && intervalNum >= 5 ? Math.round(intervalNum) : 30;
+  const perMin = 60 / interval;
+  const perMinText = perMin.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+  const perNightText = Math.round((12 * 3600) / interval).toLocaleString('de-DE');
 
   return (
     <form className="stack" onSubmit={handleSave}>
@@ -180,6 +185,12 @@ export default function Settings({ config, onSave, showToast }) {
           </Field>
         </div>
 
+        <p className="muted small">
+          Hinweis: Belichtung, Gain, IR-Cut und IR-LEDs stellt die Kamera selbst ein
+          (thingino-Web-UI → Config/Photosensing und Streamer/Image, ggf. Config/Dusk2Dawn).
+          HimmelsBlick steuert Aufnahmezeit, Intervall und Bildausschnitt.
+        </p>
+
         <div className="row wrap">
           <button type="button" className="btn" onClick={handleTest} disabled={testing}>
             {testing ? 'Teste …' : 'Verbindung testen'}
@@ -239,7 +250,10 @@ export default function Settings({ config, onSave, showToast }) {
               onChange={(e) => setNum('schedule', 'sun_altitude', e.target.value)}
             />
           </Field>
-          <Field label="Aufnahmeintervall (Sekunden)" hint="5–3600 s. 30 s ergibt ca. 1.400 Bilder pro Nacht.">
+          <Field
+            label="Aufnahmeintervall (Sekunden)"
+            hint={`5–3600 s = ein Bild alle ${interval} s → ca. ${perMinText} Bilder pro Minute (≈ ${perNightText} Bilder in einer 12-h-Nacht). Es wird kein Video aufgenommen; die Bildrate des Timelapse steht unter „Auswertung & Speicher“.`}
+          >
             <input
               type="number"
               min="5"
@@ -262,7 +276,10 @@ export default function Settings({ config, onSave, showToast }) {
           hint="Am Morgen (bzw. nach Sonnenaufgang) Keogramm, Startrails und Timelapse erzeugen."
         />
         <div className="grid-2">
-          <Field label="Timelapse-Bildrate (fps)" hint="15 fps = 4 Sekunden Video pro Minute Aufnahme (bei 30 s Intervall).">
+          <Field
+            label="Timelapse-Bildrate (fps)"
+            hint="Nur fürs Abspielen des Videos (1–60 fps): Bei 30 s Intervall ergeben 12 h Nacht (1.440 Bilder) mit 15 fps ein ca. 96 s langes Timelapse."
+          >
             <input
               type="number"
               min="1"

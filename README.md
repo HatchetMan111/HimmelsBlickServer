@@ -69,6 +69,79 @@ alle Folgekommandos stehen am Ende der Installation.
 4. Nachts wird automatisch aufgenommen; morgens entstehen in der **Galerie** Keogramm,
    Startrails und Timelapse (oder per „Jetzt auswerten“).
 
+### Produktiv einrichten – Checkliste
+
+1. **Netz stabil machen**: Der Kamera im Router eine feste IP geben (FritzBox: „immer
+   dieselbe IPv4“) und dem Container eine feste Adresse geben (DHCP-Reservierung oder
+   statische IP; bei Neuinstallation `--ip 10.120.1.129/24 --gateway 10.120.1.1`).
+2. **Kamera montieren**: fest, wettergeschützt, Blick auf den Himmel (Wald/Silhouette
+   darf im Bild bleiben). Linse/Fokus prüfen, WLAN-Empfang am Montageort testen,
+   Stromversorgung dauerhaft sicherstellen.
+3. **Kameraquelle in HimmelsBlick**: Einstellungen → Kameraquelle (RTSP empfohlen),
+   „Verbindung testen“ → Testbild muss erscheinen → „Einstellungen speichern“.
+4. **Standort & Zeitplan**: Breitengrad/Längengrad auf den echten Standort setzen (die
+   Sonnenhöhe steuert die Aufnahme); „Nur nachts aufnehmen“ an; Sonnenhöhe z. B. `-6°`
+   (bürgerliche Dämmerung) bis `-18°` (astronomisch); Intervall wählen (siehe unten).
+5. **Bildausschnitt**: drehen/spiegeln, Ausschnitt auf den Himmel ziehen, Keogramm-Spalte
+   setzen, „Finale Vorschau“ prüfen, speichern.
+6. **Auswertung & Speicher**: „Automatisch auswerten“ an; Timelapse-fps (15–24);
+   Aufbewahrung in Tagen passend zur Disk (Default 14). Speicherplatz in der Übersicht
+   beobachten.
+7. **Nacht-Kontrolle**: nach der ersten Nacht Galerie prüfen (Keogramm, Startrails,
+   Timelapse); ggf. Kamera-Einstellungen und Zeitfenster nachjustieren.
+8. **Absichern**: keine Portfreigabe ins Internet (die Web-UI hat bewusst keinen Login);
+   gelegentlich Backup/Snapshot des CTs; Updates mit `--update --id <CTID>`.
+
+Danach läuft alles unbeaufsichtigt: Der Service startet beim Booten (`onboot: 1`),
+Aufnahme beginnt automatisch, sobald die Sonne unter die Schwelle fällt, die Auswertung
+läuft am Morgen, alte Nächte werden nach `retention_days` gelöscht.
+
+### Aufnahmerate, Zeitplan & Nacht-Einstellungen
+
+**Wo stellt man die Aufnahmerate ein?** Einstellungen → Zeitplan & Sonnenstand →
+**Aufnahmeintervall (Sekunden)**, erlaubt 5–3600 s. Gespeichert wird **ein Bild alle
+N Sekunden** (kein Video): `Bilder/Minute = 60 / N`; unter dem Feld zeigt die UI die
+aktuelle Umrechnung. Eine „Bilder pro Sekunde“-Aufnahme gibt es bewusst nicht (Minimum
+5 s); fps gibt es nur fürs Timelapse-Video unter „Auswertung & Speicher“.
+
+| Intervall | Bilder/Minute | Bilder pro 12-h-Nacht | Timelapse bei 15 fps |
+|---:|---:|---:|---:|
+| 5 s | 12 | 8.640 | ~576 s |
+| 10 s | 6 | 4.320 | ~288 s |
+| 15 s | 4 | 2.880 | ~192 s |
+| 20 s | 3 | 2.160 | ~144 s |
+| 30 s | 2 | 1.440 | ~96 s |
+| 60 s | 1 | 720 | ~48 s |
+| 120 s | 0,5 | 360 | ~24 s |
+
+Faustregel Speicher (1080p-JPEG ≈ 0,2–0,4 MB): 30 s ≈ 0,3–0,6 GB/Nacht inkl. Video;
+16 GB Default reichen mit `retention_days = 14` etwa zwei Wochen. Kürzeres Intervall →
+mehr Bilder, mehr Platzbedarf, längere Auswertung.
+
+**Welche „Nacht-Einstellungen“ gibt es in HimmelsBlick?** Alle Werte werden dauerhaft in
+`/var/lib/himmelsblick/config.json` gespeichert und gelten jede Nacht; ein separates
+Tagesprofil gibt es nicht – mit „Nur nachts aufnehmen“ ist das Intervall automatisch das
+Nacht-Intervall. Einstellbar sind: Nur-nachts-Schalter, Sonnenhöhe-Schwelle, Intervall,
+Bildausschnitt/Drehung/Spiegelung, Keogramm-Spalte, Timelapse-fps, Auto-Auswertung und
+Aufbewahrung. „Beste Einstellungen übernehmen“ heißt: einmal setzen und speichern – sie
+bleiben über Updates und Reboots erhalten.
+
+**Kamera-seitige Nachtwerte (Belichtung, Gain, IR, Bild):** Die steuert die Kamera selbst,
+nicht HimmelsBlick (B1P/thingino = Auto-Belichtung, kein Shutter-Regler). In der
+thingino-Web-UI (`http://<kamera-ip>/`, Login default `root/root`):
+
+- **Config → Photosensing**: Tag/Nacht-Automatik; „Lock mode“ auf `Night` erzwingt Nacht;
+  „Change color mode“ (B&W), „Flip IR cut filter“ (IRCUT aus = empfindlicher), „Toggle IR
+  850/940 nm“ und „Toggle white light“ **aus** (IR-LEDs bringen am Himmel nichts und
+  reflektieren an Bäumen/Glas); Schwellen bzw. „Use time-based schedule“ (Start/Stop).
+- **Config → Dusk2Dawn**: Tag/Nacht nach Sonnenstand schalten (Breite/Länge + Offsets).
+- **Streamer → Image**: Brightness, Contrast, Sharpness, Saturation, WDR (nachts eher
+  aus), Noise reduction/Temporal NR, Weißabgleich, ggf. AE-Kompensation. Höhere Werte
+  hellen auf, kosten aber Rauschen – langsam rantasten und eine Nacht testen.
+
+Die Kamera speichert diese Einstellungen selbst dauerhaft; HimmelsBlick zieht nur die
+Bilder. **Nicht möglich**: manuelle Langzeitbelichtung/Slow Shutter mit der B1P/thingino.
+
 ### Kameraquellen
 
 | Quelle | Beispiel | Hinweis |
