@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  🧪 HimmelsBlick-Proxmox – Mock-Harness
+#  🧪 HimmelsBlickServer – Mock-Harness
 #  Testet install/himmelsblick.sh End-to-End gegen gemockte Proxmox-Umgebung:
 #   - `unshare -rm` mappt den Harness-User auf root (EUID-Prüfung des Scripts)
 #   - pct/pveam/pvesm/pvesh/qm/curl/apt-get/systemctl/useradd/chown/python3 … als Mocks
@@ -41,8 +41,8 @@ t() { CUR_NAME="$1"; CUR_DIR=$(mktemp -d "$CASES/case.XXXXXX"); }
 tar -czf "$MK/fixture-src.tar.gz" --owner=0 --group=0 --numeric-owner \
   --exclude='./.git' --exclude='./web/node_modules' --exclude='./harness' \
   --exclude='./.pytest_cache' --exclude='*/__pycache__' --exclude='./web/dist' \
-  --transform 's|^\.|HimmelsBlick-Proxmox-main|' -C "$PROJ" . 2>/dev/null
-if ! tar -tzf "$MK/fixture-src.tar.gz" | grep -q 'HimmelsBlick-Proxmox-main/app/main.py'; then
+  --transform 's|^\.|HimmelsBlickServer-main|' -C "$PROJ" . 2>/dev/null
+if ! tar -tzf "$MK/fixture-src.tar.gz" | grep -q 'HimmelsBlickServer-main/app/main.py'; then
   echo "✘ Fixture-Tarball unvollständig (app/main.py fehlt)"
   exit 1
 fi
@@ -548,8 +548,8 @@ reset_state() {
   echo "x86_64" > "$HS/host_arch"
   echo "$CT_IP" > "$HS/ct_ip"
   cat > "$HS/storages" <<'EOF'
-local            dir      active              100            10           90        10%
-local-lvm        lvmthin  active              500            50          450        10%
+local            dir      active   71126168   28403180   39064236   39.93%
+local-lvm        lvmthin  active  165195776   50619260  114576516   30.64%
 EOF
 }
 
@@ -602,7 +602,7 @@ run_installer_bash_c() {
 }
 
 echo "════════════════════════════════════════════════════════════"
-echo " 🧪 HimmelsBlick-Proxmox Harness – $(date +%H:%M:%S)"
+echo " 🧪 HimmelsBlickServer Harness – $(date +%H:%M:%S)"
 echo "════════════════════════════════════════════════════════════"
 
 # ════════════════ A. Argumente & Validierung ════════════════
@@ -659,7 +659,7 @@ reset_state
 ec=$(run_installer)
 assert_exit 0 "$ec"
 assert_out "Nächste freie CT-ID: 200"
-assert_out "Storage automatisch gewählt: local-lvm (Thin-Pool)"
+assert_out "Storage automatisch gewählt: local-lvm (Thin-Pool,"
 assert_out "Template: local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst"
 assert_out "Container-IP: 10.120.5.42"
 assert_out "App-Installation im Container abgeschlossen"
@@ -757,12 +757,47 @@ assert_out "Template: local:vztmpl/debian-13-standard_13.2-1_amd64.tar.zst"
 t "Install: kein Thin-Pool → dir-Fallback mit Warnung"
 reset_state
 cat > "$HS/storages" <<'EOF'
-local            dir      active              100            10           90        10%
+local            dir      active   71126168   28403180   39064236   39.93%
 EOF
 ec=$(run_installer)
 assert_exit 0 "$ec"
-assert_out "Kein Thin-Pool verfügbar"
+assert_out "Kein Thin-Pool mit 16 GB frei – nutze 'local' (dir, 37.3 GB frei)"
 assert_fcontains "$HS/ct_200.create" "--rootfs local:16"
+
+t "Install: Thin-Pool zu klein (wie ProxSmartHome) → local statt Overcommit"
+reset_state
+cat > "$HS/storages" <<'EOF'
+local            dir      active   71126168   28403180   39064236   39.93%
+local-lvm        lvmthin  active  165195776  156192606    9003169   94.55%
+EOF
+ec=$(run_installer)
+assert_exit 0 "$ec"
+assert_out "Kein Thin-Pool mit 16 GB frei – nutze 'local' (dir, 37.3 GB frei)"
+assert_fcontains "$HS/ct_200.create" "--rootfs local:16"
+assert_no_out "Storage automatisch gewählt: local-lvm"
+
+t "Install: kein Storage hat genug Platz → Abbruch mit Hinweis"
+reset_state
+cat > "$HS/storages" <<'EOF'
+local            dir      active   71126168   28403180    5000000   90.00%
+local-lvm        lvmthin  active  165195776  156192606    9003169   94.55%
+EOF
+ec=$(run_installer)
+assert_exit 1 "$ec"
+assert_out "Kein Storage hat 16 GB frei"
+assert_out "größter: local-lvm mit 8.6 GB"
+assert_no_calls "pct create"
+
+t "Install: --storage mit zu wenig Platz → Warnung, aber kein Abbruch"
+reset_state
+cat > "$HS/storages" <<'EOF'
+local            dir      active   71126168   28403180   39064236   39.93%
+local-lvm        lvmthin  active  165195776  156192606    9003169   94.55%
+EOF
+ec=$(run_installer --storage local-lvm)
+assert_exit 0 "$ec"
+assert_out "Overcommit möglich"
+assert_fcontains "$HS/ct_200.create" "--rootfs local-lvm:16"
 
 t "Install: SSH-Key wird hinterlegt"
 reset_state

@@ -1,6 +1,6 @@
 [Unit]
 Description=HimmelsBlick – Nachthimmel-Kamera (Web-UI + Auswertung)
-Documentation=https://github.com/HatchetMan111/HimmelsBlick-Proxmox
+Documentation=https://github.com/HatchetMan111/HimmelsBlickServer
 After=network-online.target
 Wants=network-online.target
 

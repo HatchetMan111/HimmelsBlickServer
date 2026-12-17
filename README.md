@@ -1,5 +1,7 @@
 # 🌌 HimmelsBlick – Proxmox-Installer
 
+**Repo:** <https://github.com/HatchetMan111/HimmelsBlickServer>
+
 Nachthimmel-Kamera für Proxmox: nimmt per **RTSP-Stream** oder **HTTP-Snapshot** Bilder
 auf (z. B. von einer thingino-/go2rtc-Kamera), schneidet sie im Browser auf den
 Himmelsausschnitt zu und erzeugt nachts automatisch **Keogramm**, **Startrails** und
@@ -41,7 +43,7 @@ Mittag: Aufnahmen vor 12 Uhr gehören zur Nacht des Vortags.
 ## Installation (Einzeiler auf dem Proxmox-Host)
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlick-Proxmox/main/install/himmelsblick.sh)"
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlickServer/main/install/himmelsblick.sh)"
 ```
 
 Das Script legt einen unprivilegierten LXC-Container an (Default: nächste freie ID ab
@@ -87,7 +89,7 @@ bash -c "$(wget -qLO - …/install/himmelsblick.sh)" -- --id 215 --ip 192.168.17
 |---|---|---|
 | `--id ID` | Container-ID | nächste freie ab 200 |
 | `--hostname NAME` | Container-Hostname | `himmelsblick` |
-| `--storage NAME` | Storage für rootfs (Thin-Pool bevorzugt) | erster aktiver `lvmthin`/`zfspool`/`btrfs` |
+| `--storage NAME` | Storage für rootfs (Thin-Pool bevorzugt, Platz wird geprüft) | erster Thin-Pool/Storage mit genug frei; sonst `local` o. Ä. |
 | `--rootfs GB` | Plattengröße | 16 (≈ 2 Wochen Bilder bei 30 s/1080p) |
 | `--cores N` | vCPUs | 2 |
 | `--memory MB` | RAM | 2048 |
@@ -118,11 +120,11 @@ Faustregel: 1080p-JPEG ≈ 0,25–0,4 MB, ~1.400 Bilder/Nacht (30 s) ≈ 0,4 GB 
 
 ```bash
 # Status
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlick-Proxmox/main/install/himmelsblick.sh)" --status --id 215
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlickServer/main/install/himmelsblick.sh)" --status --id 215
 # Update
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlick-Proxmox/main/install/himmelsblick.sh)" --update --id 215
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlickServer/main/install/himmelsblick.sh)" --update --id 215
 # Deinstallieren (fragt nach; ohne Rückfrage --yes anhängen)
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlick-Proxmox/main/install/himmelsblick.sh)" --uninstall --id 215
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlickServer/main/install/himmelsblick.sh)" --uninstall --id 215
 ```
 
 `--update` holt den aktuellen Stand von `main` (inkl. vorgebautem Frontend), erneuert
@@ -145,7 +147,7 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest tests -q
 
 # Installer prüfen
 bash -n install/himmelsblick.sh && shellcheck -S warning install/himmelsblick.sh
-bash harness/run.sh          # Mock-Proxmox-Harness (155 Checks, kein PVE nötig)
+bash harness/run.sh          # Mock-Proxmox-Harness (166 Checks, kein PVE nötig)
 ```
 
 Das vorgebaute Frontend liegt im Repo unter `app/static/`; der Installer übernimmt es
@@ -167,6 +169,10 @@ direkt. Fehlt es, baut er mit Node.js nach.
 - **Zeitzone** wird im Container auf `Europe/Berlin` gesetzt; Sonnenstand kommt aus
   Breite/Länge (nicht aus der Zeitzone).
 - **Unprivileged LXC** reicht aus (kein USB, keine Kernel-Module, kein Docker nötig).
+- **Storage-Wahl prüft den freien Platz**: Ist der Thin-Pool zu voll (z. B. weniger als
+  `--rootfs` GB frei), nimmt der Installer automatisch einen anderen aktiven Storage mit
+  genug Platz (z. B. `local`) oder bricht mit Hinweis ab – kein stilles Overcommit.
+  Mit `--storage` wird die Wahl erzwungen (Warnung bei zu wenig Platz).
 - **Kein Login** in der Web-UI (bewusst, LAN-only). Nicht ins Internet freigeben; die
   RTSP-/Kamera-Zugangsdaten stehen in der Config.
 - **Firewall**: Antwortet die UI im Container, aber nicht vom Host, CT-Firewall/Bridge

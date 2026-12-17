@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  🌌 HimmelsBlick – Proxmox VE One-Click-Installer
-#  https://github.com/HatchetMan111/HimmelsBlick-Proxmox
+#  https://github.com/HatchetMan111/HimmelsBlickServer
 #
 #  Erstellt einen unprivilegierten LXC-Container (Debian 12) und installiert
 #  darin HimmelsBlick: eine leichte Nachthimmel-Kamera-App mit Web-UI.
@@ -14,7 +14,7 @@
 #    - Galerie mit Vorschau/Download, manuelle Auswertung, Aufbewahrung/Löschen
 #
 #  Installation (auf dem Proxmox-Host als root):
-#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlick-Proxmox/main/install/himmelsblick.sh)"
+#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlickServer/main/install/himmelsblick.sh)"
 #
 #  Mit Optionen (hinter dem schließenden Anführungszeichen):
 #    ... " --id 215 --ip 192.168.1.60/24 --gateway 192.168.1.1
@@ -28,12 +28,12 @@ set -Eeuo pipefail
 APP_NAME="HimmelsBlick"
 APP_SLUG="himmelsblick"
 REPO_OWNER="HatchetMan111"
-REPO_NAME="HimmelsBlick-Proxmox"
+REPO_NAME="HimmelsBlickServer"
 REPO_BRANCH="main"
 REPO_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}"
 UPSTREAM_TARBALL_URL="https://codeload.github.com/${REPO_OWNER}/${REPO_NAME}/tar.gz/refs/heads/${REPO_BRANCH}"
 # shellcheck disable=SC2016  # Absicht: Literal, das zum Ausgeben gedacht ist
-ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlick-Proxmox/main/install/himmelsblick.sh)"'
+ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlickServer/main/install/himmelsblick.sh)"'
 INSTALLER_VERSION="1.0.0"
 
 APP_ROOT="/opt/himmelsblick"
@@ -298,34 +298,92 @@ validate_ctid_free() {
   fi
 }
 
+kib_to_gb() {
+  awk -v k="${1:-0}" 'BEGIN { printf "%.1f", k / 1048576 }'
+}
+
 select_storage() {
   CURRENT_STAGE="Storage-Auswahl"
+  local rows name type avail need_kib chosen="" chosen_type="" chosen_avail=0 best_name="" best_avail=-1
+  rows=$(pvesm status --content rootdir 2>/dev/null | awk 'NR>1 && $3=="active" {print $1, $2, $(NF-1)}')
+  if [[ -z "$rows" ]]; then
+    die "Kein Storage mit rootdir-Unterstützung gefunden (pvesm status --content rootdir)."
+  fi
+  need_kib=$((CT_ROOTFS * 1024 * 1024))
+
   if [[ -n "$CT_STORAGE" ]]; then
-    if ! pvesm status --content rootdir 2>/dev/null | awk 'NR>1 && $3=="active" {print $1}' | grep -qx "$CT_STORAGE"; then
+    if ! awk '{print $1}' <<<"$rows" | grep -qx "$CT_STORAGE"; then
       die "Storage '${CT_STORAGE}' existiert nicht oder unterstützt kein rootdir."
+    fi
+    avail=$(awk -v n="$CT_STORAGE" '$1==n {print $3; exit}' <<<"$rows")
+    if [[ "$avail" =~ ^[0-9]+$ ]] && ((avail < need_kib)); then
+      warn "Storage '${CT_STORAGE}' hat nur $(kib_to_gb "$avail") GB frei (benötigt ${CT_ROOTFS} GB) – Overcommit möglich!"
     fi
     ok "Storage: ${CT_STORAGE} (aus --storage)"
     return
   fi
-  local -a thin=() other=()
-  local name type
-  while read -r name type; do
+
+  # 1) Thin-Pool mit genug freiem Platz (lvmthin/zfspool/btrfs)
+  while read -r name type avail; do
     [[ -z "$name" ]] && continue
+    [[ "$avail" =~ ^[0-9]+$ ]] || continue
     case "$type" in
-      lvmthin | zfspool | btrfs) thin+=("$name") ;;
-      dir | lvm) other+=("$name") ;;
+      lvmthin | zfspool | btrfs)
+        if ((avail >= need_kib)); then
+          chosen="$name"
+          chosen_type="$type"
+          chosen_avail="$avail"
+          break
+        fi
+        ;;
     esac
-  done < <(pvesm status --content rootdir 2>/dev/null | awk 'NR>1 && $3=="active" {print $1, $2}')
-  if ((${#thin[@]} > 0)); then
-    CT_STORAGE="${thin[0]}"
-    info "Storage automatisch gewählt: ${CT_STORAGE} (Thin-Pool)"
-  elif ((${#other[@]} > 0)); then
-    CT_STORAGE="${other[0]}"
-    warn "Kein Thin-Pool verfügbar – nutze '${CT_STORAGE}'. Prüfe den freien Platz!"
-  else
+  done <<<"$rows"
+
+  # 2) Sonst: dir/lvm mit genug Platz (z. B. 'local')
+  if [[ -z "$chosen" ]]; then
+    while read -r name type avail; do
+      [[ -z "$name" ]] && continue
+      [[ "$avail" =~ ^[0-9]+$ ]] || continue
+      case "$type" in
+        dir | lvm)
+          if ((avail >= need_kib)); then
+            chosen="$name"
+            chosen_type="$type"
+            chosen_avail="$avail"
+            break
+          fi
+          ;;
+      esac
+    done <<<"$rows"
+  fi
+
+  # 3) Nichts hat genug Platz → größten nennen und abbrechen (kein Overcommit)
+  if [[ -z "$chosen" ]]; then
+    while read -r name type avail; do
+      [[ -z "$name" ]] && continue
+      [[ "$avail" =~ ^[0-9]+$ ]] || continue
+      if ((avail > best_avail)); then
+        best_name="$name"
+        best_avail="$avail"
+      fi
+    done <<<"$rows"
+    if [[ -n "$best_name" ]]; then
+      die "Kein Storage hat ${CT_ROOTFS} GB frei (größter: ${best_name} mit $(kib_to_gb "$best_avail") GB). Bitte --rootfs verkleinern oder --storage angeben."
+    fi
     die "Kein Storage mit rootdir-Unterstützung gefunden (pvesm status --content rootdir)."
   fi
-  ok "Storage: ${CT_STORAGE}"
+
+  CT_STORAGE="$chosen"
+  case "$chosen_type" in
+    lvmthin | zfspool | btrfs)
+      info "Storage automatisch gewählt: ${CT_STORAGE} (Thin-Pool, $(kib_to_gb "$chosen_avail") GB frei)"
+      ok "Storage: ${CT_STORAGE}"
+      ;;
+    *)
+      warn "Kein Thin-Pool mit ${CT_ROOTFS} GB frei – nutze '${CT_STORAGE}' (${chosen_type}, $(kib_to_gb "$chosen_avail") GB frei)."
+      ok "Storage: ${CT_STORAGE}"
+      ;;
+  esac
 }
 
 host_arch() {
