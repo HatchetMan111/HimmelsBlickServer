@@ -1,0 +1,22 @@
+[Unit]
+Description=HimmelsBlick – Nachthimmel-Kamera (Web-UI + Auswertung)
+Documentation=https://github.com/HatchetMan111/HimmelsBlick-Proxmox
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=himmelsblick
+Group=himmelsblick
+WorkingDirectory=__APP_DIR__
+EnvironmentFile=/etc/himmelsblick/himmelsblick.env
+ExecStart=__APP_DIR__/.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port ${HIMMELSBLICK_PORT}
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGINT
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

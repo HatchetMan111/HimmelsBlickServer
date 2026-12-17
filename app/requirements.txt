@@ -1,0 +1,5 @@
+fastapi>=0.110,<1
+uvicorn[standard]>=0.27,<1
+pillow>=10
+numpy>=1.26
+pydantic>=2.5,<3
