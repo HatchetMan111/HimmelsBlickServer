@@ -34,7 +34,7 @@ REPO_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}"
 UPSTREAM_TARBALL_URL="https://codeload.github.com/${REPO_OWNER}/${REPO_NAME}/tar.gz/refs/heads/${REPO_BRANCH}"
 # shellcheck disable=SC2016  # Absicht: Literal, das zum Ausgeben gedacht ist
 ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/HimmelsBlickServer/main/install/himmelsblick.sh)"'
-INSTALLER_VERSION="1.0.0"
+INSTALLER_VERSION="1.0.1"
 
 APP_ROOT="/opt/himmelsblick"
 APP_DATA="/var/lib/himmelsblick"
@@ -490,7 +490,7 @@ create_container() {
     --features "nesting=1,keyctl=1"
     --onboot 1
     --start 1
-    --description "${APP_NAME} – ${REPO_URL}"
+    --description "${APP_NAME} - ${REPO_URL}"
   )
   if [[ -n "$CT_PASSWORD" ]]; then
     args+=(--password "$CT_PASSWORD")
@@ -700,6 +700,13 @@ verify_installation() {
   fi
   ok "Web-UI vorhanden (${APP_ROOT}/app/static/index.html)."
 
+  if pct config "$ct_id" 2>/dev/null | grep -q '^onboot: 1'; then
+    ok "Startet automatisch beim Host-Boot (onboot: 1)."
+  else
+    warn "onboot ist nicht aktiv – der Container startet nach Host-Neustart evtl. nicht automatisch."
+    info "Aktivieren mit: pct set ${ct_id} --onboot 1"
+  fi
+
   svc_code=$(get_ct_ip "$ct_id")
   if [[ -n "$svc_code" ]]; then
     code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://${svc_code}:${PORT}/health" || true)
@@ -729,6 +736,13 @@ print_summary() {
   echo -e "  ${GN}  📦 Installer:  v${INSTALLER_VERSION}${NC}"
   echo -e "  ${GN}${BOLD}============================================================${NC}"
   echo ""
+  if [[ -z "$CT_IP" ]]; then
+    echo -e "  ${CY}Hinweis:${NC} IP per DHCP – kann sich nach Router-/Host-Neustart ändern."
+    echo "           Aktuelle URL jederzeit: ${ONE_LINER} --status --id ${CT_ID}"
+    echo "           Dauerhaft fest: DHCP-Reservierung im Router oder Neuinstallation"
+    echo "           mit --ip <IP>/24 --gateway <GATEWAY>."
+    echo ""
+  fi
   echo -e "  ${CY}So geht's los:${NC}"
   echo "  1. http://${ip}:${PORT} öffnen"
   echo "  2. Einstellungen → Kameraquelle eintragen, z. B.:"
@@ -846,6 +860,9 @@ do_status() {
   header "📊 Status ${APP_NAME} (CT ${CT_ID})"
   pct status "$CT_ID" || true
   pct config "$CT_ID" 2>/dev/null | awk -F': ' '/^(hostname|cores|memory|swap|rootfs|onboot|net0):/ {print "  " $0}' || true
+  if ! pct config "$CT_ID" 2>/dev/null | grep -q '^onboot: 1'; then
+    warn "onboot ist deaktiviert – Container startet nach Host-Neustart nicht automatisch (pct set ${CT_ID} --onboot 1)."
+  fi
   if pct status "$CT_ID" 2>/dev/null | grep -q running; then
     svc=$(pct exec "$CT_ID" -- systemctl is-active "${SERVICE_NAME}" 2>/dev/null | head -n1 || true)
     echo "  Service : ${svc:-unbekannt}"

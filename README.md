@@ -73,7 +73,7 @@ alle Folgekommandos stehen am Ende der Installation.
 
 1. **Netz stabil machen**: Der Kamera im Router eine feste IP geben (FritzBox: „immer
    dieselbe IPv4“) und dem Container eine feste Adresse geben (DHCP-Reservierung oder
-   statische IP; bei Neuinstallation `--ip 10.120.1.129/24 --gateway 10.120.1.1`).
+   statische IP; bei Neuinstallation z. B. `--ip 10.120.1.50/24 --gateway 10.120.1.1`).
 2. **Kamera montieren**: fest, wettergeschützt, Blick auf den Himmel (Wald/Silhouette
    darf im Bild bleiben). Linse/Fokus prüfen, WLAN-Empfang am Montageort testen,
    Stromversorgung dauerhaft sicherstellen.
@@ -177,7 +177,7 @@ bash -c "$(wget -qLO - …/install/himmelsblick.sh)" -- --id 215 --ip 192.168.17
 | `--yes` / `-y` | Rückfragen überspringen (z. B. `--uninstall`) | – |
 | `--update` | App im bestehenden Container aktualisieren (Daten bleiben) | – |
 | `--uninstall` | Container stoppen und löschen (fragt nach; inkl. Bilder/Config) | – |
-| `--status` | Status, Service und Health prüfen | – |
+| `--status` | Status, Service, Health und Boot-Autostart (`onboot`) prüfen | – |
 | `--debug` | vollständiges `bash -x`-Trace | – |
 
 ### Ressourcen
@@ -221,7 +221,7 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest tests -q
 
 # Installer prüfen
 bash -n install/himmelsblick.sh && shellcheck -S warning install/himmelsblick.sh
-bash harness/run.sh          # Mock-Proxmox-Harness (166 Checks, kein PVE nötig)
+bash harness/run.sh          # Mock-Proxmox-Harness (173 Checks, kein PVE nötig)
 ```
 
 Das vorgebaute Frontend liegt im Repo unter `app/static/`; der Installer übernimmt es
@@ -230,7 +230,7 @@ direkt. Fehlt es, baut er mit Node.js nach.
 ## Teststatus
 
 - Backend: `pytest` 50/50 grün; `shellcheck -S warning` sauber
-- Mock-Proxmox-Harness: 166/166 (Install, Optionen, Storage-Wahl, Update, Status, Uninstall, Fehlerketten)
+- Mock-Proxmox-Harness: 173/173 (Install, Optionen, Storage-Wahl, Update, Status inkl. onboot-Warnung, DHCP-Hinweis, Uninstall, Fehlerketten)
 - **Real auf Proxmox VE 9.1.1 getestet**: Default-Einzeiler ohne Optionen → unprivilegierter
   Debian-12-LXC; Storage-Wahl wählte automatisch `local`, weil der Thin-Pool zu voll war
   (kein Overcommit); Service aktiv, Health OK; **Reboot-Test** (Config + Bilder bleiben);
@@ -243,6 +243,11 @@ direkt. Fehlt es, baut er mit Node.js nach.
 
 ## Stolpersteine & Hinweise
 
+- **Nach Host-Neustart nicht erreichbar?** Zwei häufige Ursachen: (1) `onboot` ist
+  deaktiviert – `--status --id <CTID>` warnt dann und nennt `pct set <CTID> --onboot 1`;
+  (2) die IP kam per DHCP und hat sich geändert – die aktuelle URL steht in `--status`
+  (alte URLs zeigen ggf. auf einen anderen Container). Dauerhaft stabil: DHCP-Reservierung
+  im Router oder statische IP (`--ip <IP>/24 --gateway <GW>`).
 - **Realismus der Kamera**: Eine normale IP-Kamera (z. B. Sonoff B1P/thingino) liefert
   Auto-Belichtung und H.264/JPEG – keine Langzeitbelichtung, kein Fisheye. Nachts sind
   Mond, Wolken, Flugzeuge, helle Sterne/Planeten und helle Satelliten realistisch;

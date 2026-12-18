@@ -666,7 +666,10 @@ assert_out "App-Installation im Container abgeschlossen"
 assert_out "Service himmelsblick läuft"
 assert_out "API antwortet im Container (HTTP 200 auf /health)"
 assert_out "Web-UI vorhanden"
+assert_out "Startet automatisch beim Host-Boot (onboot: 1)."
 assert_out "Vom Host erreichbar: http://10.120.5.42:8784 (HTTP 200)"
+assert_out "IP per DHCP"
+assert_out "Aktuelle URL jederzeit"
 assert_out "Web-UI:     http://10.120.5.42:8784"
 assert_out "pct enter 200"
 assert_calls 1 "pct create 200"
@@ -715,6 +718,7 @@ ec=$(run_installer --id 215 --hostname himmelstor --ip 192.168.178.60/24 --gatew
 assert_exit 0 "$ec"
 assert_out "Storage: local (aus --storage)"
 assert_out "Web-UI:     http://10.120.5.42:8790"
+assert_no_out "IP per DHCP"
 assert_file "$HS/ct_215.create"
 assert_fcontains "$HS/ct_215.create" "--hostname himmelstor"
 assert_fcontains "$HS/ct_215.create" "--cores 4"
@@ -862,6 +866,14 @@ assert_out "Service : active"
 assert_out "Web-UI  : http://10.120.5.42:8784"
 assert_out "Health HTTP 200"
 assert_fcontains "$HS/ct_200.create" "himmelsblick"
+
+t "Status: onboot 0 warnt vor fehlendem Autostart"
+seed_ct 200
+sed -i 's/--onboot 1/--onboot 0/' "$HS/ct_200.create"
+ec=$(run_installer --status --id 200)
+assert_exit 0 "$ec"
+assert_out "onboot ist deaktiviert"
+assert_out "pct set 200 --onboot 1"
 
 # ════════════════ E. Deinstallation ════════════════
 t "Uninstall ohne --yes bricht ab (kein TTY)"
